@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f1e7">
+  <title>你画我猜</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="round-settings.js"></script>
+  <script defer src="room-client.js"></script>
+  <script defer src="wordbook-client.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main class="game">
+    <header class="masthead">
+      <div class="brand">
+        <img src="assets/logo.png" width="48" height="48" alt="">
+        <h1>你画我猜</h1>
+      </div>
+      <div class="masthead-actions">
+        <button type="button" id="create-room" class="create-room">创建房间</button>
+        <button type="button" id="copy-room-invite" class="invite-button" hidden>复制邀请</button>
+        <details id="room-tools" class="room-tools">
+          <summary>房间与设置</summary>
+          <div class="room-setup">
+            <div id="room-settings-tabs" class="room-settings-tabs" role="tablist" aria-label="房间与设置">
+              <button type="button" role="tab" id="match-settings-tab" aria-controls="match-settings-panel" aria-selected="true" data-settings="match">开局设置</button>
+              <button type="button" role="tab" id="room-settings-tab" aria-controls="room-settings-panel" aria-selected="false" data-settings="room" tabindex="-1">房间与偏好</button>
+            </div>
+            <div id="room-settings-panel" role="tabpanel" aria-labelledby="room-settings-tab" hidden>
+              <div id="room-invitation" hidden>
+                <div class="connection-details">
+                  <label class="guess-mode">房间码 <input id="room-code" readonly></label>
+                  <button type="button" id="copy-room-code">复制房间码</button>
+                  <label class="guess-mode">MCP 地址 <input id="room-endpoint" readonly></label>
+                  <button type="button" id="copy-room-endpoint">复制地址</button>
+                </div>
+                <label class="guess-mode">
+                  房间邀请
+                  <textarea id="room-invite" rows="5" readonly></textarea>
+                </label>
+                <div class="room-actions">
+                  <a href="doodle-agent.mjs" download>下载 Agent 脚本</a>
+                  <button type="button" id="open-wordbooks">管理词本</button>
+                  <button type="button" id="reload-wordbooks">重读词库文件</button>
+                  <button type="button" id="close-room">关闭房间</button>
+                </div>
+                <p id="local-wordbooks-status" class="model-note" role="status"></p>
+                <details>
+                  <summary>玩家头像</summary>
+                  <div id="avatar-settings"></div>
+                  <p id="avatar-status" role="status"></p>
+                </details>
+              </div>
+              <div class="room-preferences">
+                <label class="challenge-option"><input type="checkbox" id="turn-sounds"> 轮到我时播放提示音</label>
+                <label class="challenge-option"><input type="checkbox" id="dark-theme"> 深色界面</label>
+                <label class="challenge-option"><input type="checkbox" id="early-outline" checked> 停笔后提前发首图</label>
+                <label class="challenge-option"><input type="checkbox" id="auto-next"> 小局结算 8 秒后继续</label>
+              </div>
+            </div>
+            <div id="match-settings-panel" role="tabpanel" aria-labelledby="match-settings-tab">
+              <label class="guess-mode preset-picker">快速设置
+                <select id="game-preset">
+                  <option value="">选择玩法组合</option>
+                  <option value="warmup">经典热身 · 1 大轮</option>
+                  <option value="scenes">经典场景 · 1 大轮</option>
+                  <option value="actions">经典动作 · 1 大轮</option>
+                  <option value="professions">经典职业 · 1 大轮</option>
+                  <option value="seasons">经典四季 · 1 大轮</option>
+                  <option value="partners">经典双人互动 · 1 大轮</option>
+                  <option value="small-things">经典小物 · 1 大轮</option>
+                  <option value="relay">传画接龙</option>
+                  <option value="odd-relay">传画接龙 · 荒诞题</option>
+                  <option value="undercover">卧底画家 · 3 局</option>
+                  <optgroup id="custom-preset-options" label="我的常用设置" hidden></optgroup>
+                </select>
+              </label>
+              <details id="custom-presets">
+                <summary>管理常用设置</summary>
+                <div class="custom-preset-controls">
+                  <label class="guess-mode">设置名称 <input id="custom-preset-name" maxlength="24" placeholder="例如 周末接龙"></label>
+                  <div class="room-actions">
+                    <button type="button" id="save-custom-preset">保存当前设置</button>
+                    <button type="button" id="delete-custom-preset" disabled>删除所选设置</button>
+                  </div>
+                  <p id="custom-preset-status" class="model-note" role="status"></p>
+                </div>
+              </details>
+              <div class="round-settings">
+                <label class="guess-mode round-duration">
+                  玩法
+                  <select id="game-mode">
+                    <option value="classic">经典</option>
+                    <option value="relay">传画接龙</option>
+                    <option value="undercover">卧底画家</option>
+                  </select>
+                </label>
+                <label class="guess-mode round-duration">
+                  小局时长（秒）
+                  <input id="round-duration" type="number" step="1">
+                </label>
+                <label class="guess-mode round-duration" id="guess-seconds-option">
+                  封笔猜词（秒）
+                  <input id="guess-seconds" type="number" step="1">
+                </label>
+                <label class="challenge-option" id="auto-seal-option" hidden><input id="auto-seal-agent" type="checkbox"> Agent 交完两批即封笔</label>
+                <label class="guess-mode round-duration" id="guess-attempts-option">
+                  每人猜词次数
+                  <select id="guess-attempts"></select>
+                </label>
+                <label class="guess-mode round-duration" id="strategy-option">
+                  结束规则
+                  <select id="end-strategy">
+                    <option value="fixed">固定大轮</option>
+                    <option value="target">目标分数</option>
+                    <option value="endless">自由无尽</option>
+                  </select>
+                </label>
+                <label class="guess-mode round-duration" id="fixed-option">
+                  大轮数
+                  <input id="rotations" type="number" min="1" max="20" step="1" value="2">
+                </label>
+                <label class="guess-mode round-duration" id="target-option" hidden>
+                  目标分数
+                  <input id="target-score" type="number" min="1" max="999" step="1" value="15">
+                </label>
+                <label class="guess-mode round-duration" id="relay-length-option" hidden>
+                  传递次数
+                  <select id="relay-transfers">
+                    <option value="4">4 次</option>
+                    <option value="6">6 次</option>
+                  </select>
+                </label>
+                <label class="challenge-option" id="relay-seed-option" hidden><input id="player-seeds" type="checkbox"> 玩家自拟起手词</label>
+                <label class="guess-mode round-duration" id="undercover-option" hidden>
+                  卧底局数
+                  <input id="undercover-rounds" type="number" min="1" max="12" step="1" value="3">
+                </label>
+                <label class="guess-mode round-duration">
+                  题库
+                  <select id="theme">
+                    <option value="mixed">综合</option>
+                    <option value="daily">生活用品</option>
+                    <option value="nature">自然与动物</option>
+                    <option value="music">乐器</option>
+                    <option value="food">美食</option>
+                    <option value="travel">交通与载具</option>
+                    <option value="places">建筑与场所</option>
+                    <option value="sports">运动</option>
+                    <option value="idioms">成语</option>
+                    <option value="scenes">场景挑战</option>
+                    <option value="actions">生活动作</option>
+                    <option value="odd-relay">荒诞接龙</option>
+                    <option value="professions">职业现场</option>
+                    <option value="seasons">四季节庆</option>
+                    <option value="partners">双人互动</option>
+                    <option value="small-things">身边小物</option>
+                  </select>
+                </label>
+                <label class="guess-mode round-duration" id="secondary-theme-option" hidden>
+                  每大轮轮换词本
+                  <select id="secondary-theme"><option value="">不轮换</option></select>
+                </label>
+                <label class="challenge-option" id="spectator-option" hidden><input id="host-spectates" type="checkbox"> 房主观战（至少两位 Agent）</label>
+                <label class="challenge-option" id="limited-option"><input id="limited" type="checkbox"> 极简挑战</label>
+                <label class="challenge-option" id="auction-option" hidden><input id="limited-auction" type="checkbox"> 极简竞价</label>
+                <label class="guess-mode round-duration" id="limited-strokes-option" hidden>
+                  整幅画最多笔数
+                  <select id="limited-strokes">
+                    <option value="2">2 笔</option>
+                    <option value="3" selected>3 笔</option>
+                    <option value="4">4 笔</option>
+                    <option value="5">5 笔</option>
+                  </select>
+                </label>
+                <label class="challenge-option" id="category-only-option" hidden><input id="only-category" type="checkbox"> 只给大类提示</label>
+                <label class="challenge-option"><input id="post-game-prompt" type="checkbox"> 赛后请一位 Agent 先聊</label>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+      <p id="room-status" class="model-note" role="status"></p>
+    </header>
+    <div class="stage-column">
+      <section class="board" aria-label="绘画区">
+        <div class="board-header">
+          <div class="prompt"><span id="prompt-label">本轮题目</span> <strong id="prompt">待开局</strong></div>
+          <div class="round-actions">
+            <button type="button" class="text-button" id="focus-canvas" aria-label="专注画布" aria-pressed="false" hidden>专注画布</button>
+            <button type="button" class="text-button" id="change-prompt" hidden>换一道题</button>
+            <button type="button" class="text-button" id="skip-round" hidden>跳过本轮</button>
+          </div>
+        </div>
+        <p id="question-hint" class="round-status" role="status" hidden></p>
+        <div class="paper">
+          <canvas id="drawing" width="900" height="560" aria-label="画布，支持鼠标和触屏"></canvas>
+          <div class="paper-idle" id="paper-idle">
+            <img src="assets/blank-canvas.png" width="480" height="256" alt="">
+            <p id="hint" class="hint">邀请 Agent 加入后开局</p>
+          </div>
+          <section id="lobby-modes" class="lobby-modes" aria-labelledby="lobby-modes-title" hidden>
+            <img class="lobby-spot" src="assets/lobby-sketchbook.webp" width="660" height="220" alt="" loading="lazy" decoding="async">
+            <div class="lobby-modes-heading">
+              <h2 id="lobby-modes-title">选择玩法</h2>
+              <button type="button" id="next-settings" class="text-button">开局设置</button>
+            </div>
+            <div class="lobby-mode-list" role="group" aria-label="房间玩法">
+              <button type="button" data-lobby-mode="classic" aria-pressed="true">
+                <strong>经典画猜</strong><small>2 人起<span>轮流画猜</span></small>
+              </button>
+              <button type="button" data-lobby-mode="relay" aria-pressed="false">
+                <strong>传画接龙</strong><small>3 人起<span>图文交替</span></small>
+              </button>
+              <button type="button" data-lobby-mode="undercover" aria-pressed="false">
+                <strong>卧底画家</strong><small>4 人起<span>补画密投</span></small>
+              </button>
+            </div>
+          </section>
+          <div id="drawing-history-overlay" hidden>
+            <span id="drawing-history-overlay-label" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="toolbar">
+          <button type="button" id="undo" aria-keyshortcuts="Control+Z Meta+Z" disabled>撤销</button>
+          <button type="button" id="redo" aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z" hidden>重做</button>
+          <button type="button" id="clear" disabled>清空</button>
+          <button type="button" id="touch-scroll" hidden aria-controls="drawing" aria-pressed="false">滑动页面</button>
+          <button type="button" id="finish-stroke" hidden>完成这一笔</button>
+          <button type="button" id="send-first-frame" hidden>提前发首图</button>
+          <button type="button" id="complete-drawing" class="primary" hidden>完成作画</button>
+          <span id="stroke-budget" hidden></span>
+          <div id="brushes" class="brushes" role="group" aria-label="画笔" hidden>
+            <button type="button" data-ink="ink" aria-pressed="true"><span aria-hidden="true"></span>墨蓝</button>
+            <button type="button" data-ink="accent" aria-pressed="false"><span aria-hidden="true"></span>朱红</button>
+            <button type="button" data-ink="teal" aria-pressed="false"><span aria-hidden="true"></span>青绿</button>
+            <button type="button" data-width="fine" aria-pressed="true">细</button>
+            <button type="button" data-width="bold" aria-pressed="false">粗</button>
+          </div>
+          <div class="round-clock">
+            <span id="clock-label">本局剩余</span>
+            <strong id="draw-clock" role="timer" aria-labelledby="clock-label"></strong>
+          </div>
+        </div>
+        <ol id="relay-steps" aria-label="接龙传递进度" hidden></ol>
+        <p id="round-status" class="round-status" role="status"></p>
+        <p id="game-error" class="round-status" role="status"></p>
+        <div class="round-controls">
+          <div class="answer" aria-live="polite">
+            <p id="result">等待开局</p>
+            <p id="feedback"></p>
+            <button type="button" id="open-classic-replay" class="text-button" hidden>回看本局</button>
+            <a id="open-relay-replay" href="#relay-replay" hidden>回看接龙</a>
+            <a id="jump-undercover-history" href="#drawing-history" hidden>跳到补画记录</a>
+            <button type="button" id="share-relay-replay" class="text-button" hidden>聊聊接龙</button>
+            <p id="absence-notice" class="model-note" role="status" hidden></p>
+            <p id="bid-result" class="model-note" role="status" hidden></p>
+          </div>
+          <ol id="room-guesses" class="room-guesses" aria-label="本轮猜中通知" aria-live="polite" hidden></ol>
+          <form id="human-guess-form" class="human-guess-form" hidden>
+            <label id="human-guess-label" for="human-guess">你猜是什么？</label>
+            <input id="human-guess" type="text" required maxlength="60" autocomplete="off" aria-describedby="guess-privacy">
+            <button class="primary" type="submit" id="submit-human-guess">提交猜测</button>
+            <small class="guess-privacy" id="guess-privacy">猜词在揭晓后公开。</small>
+          </form>
+          <p id="guess-feedback" class="round-status" role="status"></p>
+          <form id="bid-form" class="bid-form" hidden>
+            <label for="bid-amount">报整幅画的笔数</label>
+            <select id="bid-amount" required></select>
+            <button type="submit" class="primary" id="submit-bid">提交报价</button>
+            <button type="submit" id="pass-bid">放弃报价</button>
+          </form>
+          <form id="activity-form" class="human-guess-form" hidden>
+            <label id="activity-label" for="activity-text">写下你看到的内容</label>
+            <input id="activity-text" type="text" maxlength="60" autocomplete="off">
+            <select id="activity-vote" hidden></select>
+            <button class="primary" id="activity-submit" type="submit">提交</button>
+            <button class="text-button" id="activity-skip" type="submit" formnovalidate hidden>略过讨论</button>
+            <button class="text-button" id="relay-random-seed" type="submit" formnovalidate hidden>用随机词</button>
+          </form>
+          <ul id="activity-log" class="room-guesses" aria-label="讨论" aria-live="polite" hidden></ul>
+          <div class="round-actions">
+            <div id="auto-next-controls" class="auto-next-controls" hidden>
+              <span id="auto-next-countdown" role="timer" aria-label="距离自动开下一局"></span>
+              <button type="button" id="pause-next" class="text-button">暂停这次</button>
+            </div>
+            <button class="primary" type="button" id="next" disabled>开始比赛</button>
+            <button type="button" id="end-match" hidden>结束比赛</button>
+          </div>
+          <p id="lobby-status" class="model-note" role="status" hidden></p>
+        </div>
+      </section>
+      <section class="panel match-log" aria-labelledby="match-log-title">
+        <h2 id="match-log-title">比赛记录</h2>
+        <p id="match-log-empty" class="model-note">揭晓后，题目和本局结果会留在这里。</p>
+        <ol id="match-log-list"></ol>
+        <button type="button" class="text-button" id="toggle-match-log" aria-expanded="false" aria-controls="match-log-list" hidden></button>
+        <details id="earlier-replays" hidden>
+          <summary>此前的比赛回看</summary>
+          <ol id="earlier-replay-list"></ol>
+        </details>
+      </section>
+      <section id="relay-replay" tabindex="-1" class="panel relay-replay" aria-label="接龙回放" hidden></section>
+    </div>
+    <aside class="side-column" aria-label="全员战况与公共吐槽">
+      <section class="panel standings" id="scoreboard" aria-labelledby="standings-title">
+        <div class="panel-heading">
+          <h2 id="standings-title">全员战况</h2>
+          <span id="seat-count" class="panel-meta"></span>
+        </div>
+        <div id="score-rows" class="seat-grid"></div>
+        <p id="standings-empty" class="model-note">创建房间后，玩家会显示在这里。</p>
+        <p id="ranking-summary" class="ranking-summary" hidden></p>
+        <table class="scoreboard" id="ranking" hidden>
+          <caption>最终排行榜</caption>
+          <thead><tr><th scope="col">名次</th><th scope="col">玩家</th><th scope="col">总分</th><th scope="col">首次猜中</th><th scope="col">猜中</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="ranking-rule" class="model-note" hidden>同分先比首猜命中，再比总猜中数。两项相同就并列。</p>
+        <div id="match-report-actions" class="replay-exports" hidden>
+          <button type="button" class="text-button" id="save-match-report">保存本场战报</button>
+          <span class="model-note" id="match-report-status" role="status"></span>
+        </div>
+        <details id="closed-room-report" hidden>
+          <summary>最近一份关房战报</summary>
+          <p id="closed-report-summary" class="model-note"></p>
+          <table class="scoreboard" aria-label="关房时的累计排名">
+            <thead><tr><th scope="col">名次</th><th scope="col">玩家</th><th scope="col">总分</th></tr></thead>
+            <tbody id="closed-report-ranks"></tbody>
+          </table>
+          <div class="replay-exports">
+            <button type="button" class="text-button" id="save-closed-report">保存关房战报</button>
+            <span class="model-note" id="closed-report-status" role="status"></span>
+          </div>
+        </details>
+        <details id="drawing-history" class="drawing-history" hidden>
+          <summary>回看每位玩家的补画</summary>
+          <div id="drawing-history-passes"></div>
+          <div class="drawing-history-options">
+            <button type="button" id="drawing-history-shared" aria-pressed="true" hidden>看共享画布</button>
+            <label><input type="checkbox" id="drawing-history-context" checked> 叠加之前的笔画</label>
+          </div>
+          <p id="drawing-history-note" class="round-status" role="status"></p>
+          <div id="drawing-history-home">
+            <canvas id="drawing-history-preview" width="900" height="560" aria-label="作画记录画布"></canvas>
+          </div>
+        </details>
+      </section>
+      <section class="panel comments" aria-labelledby="comments-title">
+        <div class="panel-heading">
+          <h2 id="comments-title">公共吐槽</h2>
+          <button type="button" id="mute-room" aria-pressed="false" hidden>全体禁言</button>
+        </div>
+        <p id="muted-notice" class="model-note" role="status" hidden>房主已开启全体禁言。</p>
+        <div class="comments-empty" id="comments-empty">
+          <span class="seat-avatar" style="--avatar-x:0%;--avatar-y:50%" aria-hidden="true"></span>
+          <p class="model-note">房间消息会显示在这里。</p>
+        </div>
+        <ol id="comment-list" class="comment-list" aria-live="polite" aria-relevant="additions" tabindex="-1"></ol>
+        <button type="button" class="text-button" id="new-comments" aria-controls="comment-list" hidden></button>
+        <form id="comment-form" class="comment-form" hidden>
+          <div class="comment-caption">
+            <label for="comment-text">发到房间</label>
+            <label id="comment-timing" class="challenge-option" hidden><input type="checkbox" id="comment-defer"> 结算后发</label>
+          </div>
+          <p id="comment-help" class="model-note"></p>
+          <div class="comment-targets">
+            <button type="button" id="cancel-reply" hidden></button>
+            <button type="button" id="cancel-replay-reference" hidden></button>
+          </div>
+          <input id="comment-text" type="text" maxlength="160" autocomplete="off" aria-describedby="comment-help" required>
+          <button id="send-comment" type="submit">发送</button>
+        </form>
+        <p id="comment-status" class="model-note" role="status"></p>
+      </section>
+    </aside>
+  </main>
+  <dialog id="classic-replay" aria-labelledby="classic-replay-title">
+    <div class="panel-heading">
+      <h2 id="classic-replay-title" tabindex="-1">回看本局</h2>
+      <form method="dialog" class="round-actions">
+        <button type="submit">关闭</button>
+        <button type="submit" value="chat" id="replay-to-chat" class="primary">聊聊这局</button>
+      </form>
+    </div>
+    <nav class="replay-round-nav" aria-label="同场小局">
+      <button type="button" class="text-button" data-replay-round="previous" hidden>上一局</button>
+      <button type="button" class="text-button" data-replay-round="next" hidden>下一局</button>
+    </nav>
+    <p id="classic-replay-status" class="model-note" role="status"></p>
+    <button type="button" class="text-button" id="retry-classic-replay" hidden>重试回看</button>
+    <div id="classic-replay-content" class="classic-replay-content" hidden>
+      <figure>
+        <div class="replay-frame-picker" id="replay-frame-picker" role="group" aria-label="对比公开画面" aria-keyshortcuts="ArrowLeft ArrowRight Home End" hidden></div>
+        <img id="classic-replay-picture" width="450" height="280" alt="回看的公开画面" hidden>
+        <figcaption id="classic-replay-caption"></figcaption>
+        <p id="classic-replay-scoring" class="model-note" hidden></p>
+        <div class="replay-exports">
+          <a id="save-replay-picture" download hidden>下载画作</a>
+          <button type="button" class="text-button" id="save-replay-report">保存战报</button>
+        </div>
+      </figure>
+      <div>
+        <h3>猜词记录</h3>
+        <ul id="classic-replay-guesses"></ul>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="relay-replay-dialog" aria-labelledby="relay-replay-title">
+    <div class="panel-heading">
+      <h2 id="relay-replay-title">接龙回放</h2>
+      <form method="dialog">
+        <button type="submit">关闭</button>
+        <button type="submit" value="chat" id="relay-replay-to-chat" class="primary">聊聊这局</button>
+      </form>
+    </div>
+    <p id="relay-replay-status" class="model-note" role="status"></p>
+    <div id="relay-replay-chains" class="relay-replay"></div>
+  </dialog>
+  <dialog id="undercover-replay-dialog" aria-labelledby="undercover-replay-title">
+    <div class="panel-heading">
+      <h2 id="undercover-replay-title" tabindex="-1">回看卧底小局</h2>
+      <form method="dialog">
+        <button type="submit">关闭</button>
+        <button type="submit" value="chat" id="undercover-replay-to-chat" class="primary">聊聊这局</button>
+      </form>
+    </div>
+    <nav class="replay-round-nav" aria-label="同场小局">
+      <button type="button" class="text-button" data-replay-round="previous" hidden>上一局</button>
+      <button type="button" class="text-button" data-replay-round="next" hidden>下一局</button>
+    </nav>
+    <p id="undercover-replay-note" class="model-note" role="status"></p>
+    <div id="undercover-replay-content" class="classic-replay-content" hidden>
+      <figure>
+        <label class="guess-mode">查看补画 <select id="undercover-replay-turn"></select></label>
+        <label class="drawing-history-options"><input type="checkbox" id="undercover-replay-stack" checked> 叠加之前的笔画</label>
+        <canvas id="undercover-replay-picture" width="900" height="560" aria-label="共享画布"></canvas>
+        <figcaption>深色显示选中的补画，之前的笔画用浅色示意。</figcaption>
+        <div class="replay-exports"><button type="button" class="text-button" id="save-undercover-picture">下载当前画作</button></div>
+      </figure>
+      <div>
+        <h3>投票与得分</h3>
+        <ul id="undercover-replay-votes"></ul>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="wordbooks-dialog" aria-labelledby="wordbooks-title">
+    <div class="panel-heading">
+      <h2 id="wordbooks-title">词本管理</h2>
+      <button type="button" id="close-wordbooks">关闭</button>
+    </div>
+    <div class="wordbook-actions">
+      <label class="guess-mode">词本 <select id="wordbook-pick"></select></label>
+      <button type="button" id="new-wordbook">新建词本</button>
+      <label class="guess-mode">导入 JSON <input id="import-wordbook" type="file" accept=".json,application/json"></label>
+    </div>
+    <label class="guess-mode">词本名称 <input id="wordbook-name" maxlength="30"></label>
+    <label class="guess-mode">搜索词条 <input id="wordbook-filter" type="search" placeholder="答案、别名、大类或提示"></label>
+    <label class="guess-mode">选择词条 <select id="wordbook-entries" size="5" aria-describedby="wordbook-count"></select></label>
+    <p id="wordbook-count" class="model-note"></p>
+    <form id="wordbook-entry">
+      <label class="guess-mode">标准答案 <input name="answer" maxlength="60" required></label>
+      <label class="guess-mode">别名（逗号分隔） <input name="aliases" maxlength="730"></label>
+      <label class="guess-mode">大类 <input name="category" maxlength="30" placeholder="留空则使用词本名"></label>
+      <label class="guess-mode">提示 <input name="hint" maxlength="60"></label>
+      <div class="room-actions">
+        <button type="submit">添加或更新词条</button>
+        <button type="button" id="new-word">新建词条</button>
+        <button type="button" id="delete-word">删除词条</button>
+      </div>
+    </form>
+    <details id="wordbook-bulk">
+      <summary>批量粘贴词条</summary>
+      <label class="guess-mode">每行一个答案
+        <textarea id="wordbook-bulk-text" rows="5" placeholder="纸风车&#10;雪人&#10;松鼠搬松果" aria-describedby="wordbook-bulk-status"></textarea>
+      </label>
+      <div class="room-actions">
+        <button type="button" id="add-bulk-words">加入草稿</button>
+      </div>
+      <p id="wordbook-bulk-status" class="model-note" role="status"></p>
+    </details>
+    <p id="wordbook-status" class="model-note" role="status"></p>
+    <div class="room-actions">
+      <button type="button" id="save-wordbook">保存整本</button>
+      <button type="button" id="export-wordbook">导出整本</button>
+      <button type="button" id="delete-wordbook">删除自建词本</button>
+    </div>
+  </dialog>
+</body>
+</html>

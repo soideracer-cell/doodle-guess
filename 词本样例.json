@@ -1,0 +1,19 @@
+{
+  "name": "桌边小物",
+  "entries": [
+    {
+      "answer": "纸飞机",
+      "aliases": [
+        "纸飞行器"
+      ],
+      "hint": "叠好后会滑翔",
+      "category": "手工"
+    },
+    {
+      "answer": "沙漏",
+      "aliases": [],
+      "hint": "看细沙漏下去计时",
+      "category": "计时用品"
+    }
+  ]
+}
